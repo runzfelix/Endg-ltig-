@@ -12,36 +12,38 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
   #crop-box {
-    position: absolute;
+    position: fixed;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
     overflow: hidden;
-    width: 1080px;
-    height: 1920px;
+    width: 100vw;
+    height: 100vh;
   }
   iframe {
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 1920px;
-    height: 1080px;
+    width: 100vh;
+    height: 100vw;
     border: none;
     transform: translate(-50%, -50%) rotate(-90deg);
   }
   #controls {
     position: fixed;
-    top: 15px;
-    left: 15px;
-    background: rgba(20, 20, 25, 0.92);
+    top: 10px;
+    left: 10px;
+    background: rgba(20, 20, 25, 0.94);
     color: white;
-    padding: 16px;
+    padding: 14px;
     border-radius: 12px;
     z-index: 9999;
     width: 280px;
+    max-height: 90vh;
+    overflow-y: auto;
     box-shadow: 0 8px 24px rgba(0,0,0,0.5);
   }
-  .input-group { margin-bottom: 12px; }
+  .input-group { margin-bottom: 10px; }
   .input-group label { display: block; font-size: 12px; margin-bottom: 4px; color: #bbb; }
   input[type="text"] {
     width: 100%;
@@ -53,8 +55,8 @@
     color: white;
     font-size: 13px;
   }
-  .slider-group { margin-bottom: 10px; }
-  .slider-group label { display: flex; justify-content: space-between; font-size: 13px; }
+  .slider-group { margin-bottom: 8px; }
+  .slider-group label { display: flex; justify-content: space-between; font-size: 12px; }
   input[type="range"] { width: 100%; accent-color: #9146FF; }
   button {
     width: 100%;
@@ -67,7 +69,6 @@
     font-size: 13px;
   }
   .btn-copy { background: #9146FF; color: white; }
-  .btn-copy:active { background: #772ce8; }
   .btn-hide { background: #333; color: #ddd; }
 </style>
 </head>
@@ -84,12 +85,24 @@
   </div>
 
   <div class="slider-group">
+    <label>Hoch / Runter schieben <span id="val-y">0</span>px</label>
+    <input type="range" id="pos-y" min="-600" max="600" value="0">
+  </div>
+  <div class="slider-group">
+    <label>Links / Rechts schieben <span id="val-x">0</span>px</label>
+    <input type="range" id="pos-x" min="-600" max="600" value="0">
+  </div>
+  <div class="slider-group">
+    <label>Zoom <span id="val-zoom">100</span>%</label>
+    <input type="range" id="zoom" min="50" max="350" value="100">
+  </div>
+  <div class="slider-group">
     <label>Oben abschneiden <span id="val-top">0</span>px</label>
-    <input type="range" id="crop-top" min="0" max="800" value="0">
+    <input type="range" id="crop-top" min="0" max="600" value="0">
   </div>
   <div class="slider-group">
     <label>Unten abschneiden (Tastatur) <span id="val-bottom">0</span>px</label>
-    <input type="range" id="crop-bottom" min="0" max="800" value="0">
+    <input type="range" id="crop-bottom" min="0" max="600" value="0">
   </div>
   <div class="slider-group">
     <label>Links abschneiden <span id="val-left">0</span>px</label>
@@ -98,10 +111,6 @@
   <div class="slider-group">
     <label>Rechts abschneiden <span id="val-right">0</span>px</label>
     <input type="range" id="crop-right" min="0" max="600" value="0">
-  </div>
-  <div class="slider-group">
-    <label>Zoom <span id="val-zoom">100</span>%</label>
-    <input type="range" id="zoom" min="50" max="200" value="100">
   </div>
 
   <button class="btn-copy" id="copy-btn" onclick="copyOverlayLink()">📋 Overlay-Link kopieren</button>
@@ -113,43 +122,46 @@
   const iframe = document.getElementById('stream');
   const controls = document.getElementById('controls');
   const urlInput = document.getElementById('vdo-url');
-  const sliderIds = ['crop-top', 'crop-bottom', 'crop-left', 'crop-right', 'zoom'];
+  const sliderIds = ['pos-y', 'pos-x', 'zoom', 'crop-top', 'crop-bottom', 'crop-left', 'crop-right'];
 
-  // Einstellungen aus URL-Parametern laden (falls vorhanden)
   const params = new URLSearchParams(window.location.search);
   if (params.has('url')) {
     urlInput.value = params.get('url');
     iframe.src = params.get('url');
   }
+  if (params.has('y')) document.getElementById('pos-y').value = params.get('y');
+  if (params.has('x')) document.getElementById('pos-x').value = params.get('x');
+  if (params.has('z')) document.getElementById('zoom').value = params.get('z');
   if (params.has('t')) document.getElementById('crop-top').value = params.get('t');
   if (params.has('b')) document.getElementById('crop-bottom').value = params.get('b');
   if (params.has('l')) document.getElementById('crop-left').value = params.get('l');
   if (params.has('r')) document.getElementById('crop-right').value = params.get('r');
-  if (params.has('z')) document.getElementById('zoom').value = params.get('z');
 
-  // Menü automatisch ausblenden, wenn der kopierte Overlay-Link genutzt wird
   if (params.get('clean') === '1') {
     controls.style.display = 'none';
   }
 
   function update() {
+    const y = document.getElementById('pos-y').value;
+    const x = document.getElementById('pos-x').value;
+    const z = document.getElementById('zoom').value;
     const t = document.getElementById('crop-top').value;
     const b = document.getElementById('crop-bottom').value;
     const l = document.getElementById('crop-left').value;
     const r = document.getElementById('crop-right').value;
-    const z = document.getElementById('zoom').value;
 
+    document.getElementById('val-y').innerText = y;
+    document.getElementById('val-x').innerText = x;
+    document.getElementById('val-zoom').innerText = z;
     document.getElementById('val-top').innerText = t;
     document.getElementById('val-bottom').innerText = b;
     document.getElementById('val-left').innerText = l;
     document.getElementById('val-right').innerText = r;
-    document.getElementById('val-zoom').innerText = z;
 
     box.style.clipPath = `inset(${t}px ${r}px ${b}px ${l}px)`;
-    box.style.transform = `translate(-50%, -50%) scale(${z / 100})`;
+    box.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${z / 100})`;
   }
 
-  // Live-Vorschau beim Einfügen des Links
   urlInput.addEventListener('input', () => {
     const val = urlInput.value.trim();
     if (val) iframe.src = val;
@@ -162,12 +174,14 @@
     const newParams = new URLSearchParams();
     
     if (urlInput.value.trim()) newParams.set('url', urlInput.value.trim());
+    newParams.set('y', document.getElementById('pos-y').value);
+    newParams.set('x', document.getElementById('pos-x').value);
+    newParams.set('z', document.getElementById('zoom').value);
     newParams.set('t', document.getElementById('crop-top').value);
     newParams.set('b', document.getElementById('crop-bottom').value);
     newParams.set('l', document.getElementById('crop-left').value);
     newParams.set('r', document.getElementById('crop-right').value);
-    newParams.set('z', document.getElementById('zoom').value);
-    newParams.set('clean', '1'); // Blendet das Menü im Stream automatisch aus
+    newParams.set('clean', '1');
 
     const finalUrl = `${baseUrl}?${newParams.toString()}`;
     navigator.clipboard.writeText(finalUrl).then(() => {
@@ -185,7 +199,6 @@
     if (e.key.toLowerCase() === 'h') toggleMenu();
   });
 
-  // Initiales Update ausführen
   update();
 </script>
 
